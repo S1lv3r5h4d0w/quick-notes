@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quick Notes</string>
+    <string name="widget_title">Notes</string>
+    <string name="widget_description">Simple notes and checklist</string>
+    <string name="empty">No notes yet. Tap + to add one.</string>
+    <string name="add_note">New note</string>
+    <string name="delete_note">Delete note</string>
+    <string name="hint">Type your note…</string>
+    <string name="type_checklist">Checklist</string>
+    <string name="type_note">Note</string>
+    <string name="tip">Checklist: each line becomes its own item.</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="rename_list">Rename list</string>
+    <string name="title_hint">List name</string>
+    <string name="no_widget">Use the + on a widget to add notes.</string>
+    <string name="reorder">Reorder notes</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="settings">Widget settings</string>
+    <string name="settings_title">Widget settings</string>
+    <string name="label_color">Background colour</string>
+    <string name="label_transparency">Transparency</string>
+    <string name="percent">%1$d%%</string>
+    <string name="label_photo">Background photo</string>
+    <string name="choose_photo">Choose photo</string>
+    <string name="remove_photo">Remove</string>
+    <string name="photo_hint">Transparency controls how much of the photo shows through the colour.</string>
+    <string name="photo_loading">Loading photo…</string>
+    <string name="photo_failed">Couldn\'t load that photo. Try another one.</string>
+    <string name="label_text">Text colour</string>
+    <string name="text_auto">Auto</string>
+    <string name="text_light">Light</string>
+    <string name="text_dark">Dark</string>
+    <string name="delete_all">Delete all notes</string>
+    <string name="delete_all_title">Delete all notes?</string>
+    <string name="delete_all_message">This removes every note on this widget. It can\'t be undone.</string>
+    <string name="all_deleted">All notes deleted</string>
+    <string name="delete">Delete</string>
+    <string name="done">Done</string>
+</resources>
