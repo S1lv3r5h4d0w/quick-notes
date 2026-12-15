@@ -86,6 +86,10 @@ object NoteStore {
         if (notes.removeAll { it.id == id }) save(context, widgetId, notes)
     }
 
+    fun clearAll(context: Context, widgetId: Int) {
+        save(context, widgetId, emptyList())
+    }
+
     /** Moves a note up (delta = -1) or down (delta = +1) one spot. */
     fun move(context: Context, widgetId: Int, id: Long, delta: Int) {
         val notes = load(context, widgetId)

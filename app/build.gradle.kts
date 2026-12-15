@@ -11,8 +11,8 @@ android {
         applicationId = "com.manninghouse.notes"
         minSdk = 31
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     // Fixed key so every new build installs as an update (keeps your notes).

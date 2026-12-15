@@ -1,5 +1,6 @@
 package com.manninghouse.notes
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -26,7 +27,10 @@ class NotesWidget : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) NoteStore.removeWidget(context, id)
+        for (id in appWidgetIds) {
+            NoteStore.removeWidget(context, id)
+            WidgetStyle.clear(context, id)
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -63,6 +67,14 @@ class NotesWidget : AppWidgetProvider() {
         private const val CMD_UP = "up"
         private const val CMD_DOWN = "down"
 
+        // Text / icon colours used when the background isn't the default
+        private val LIGHT_TEXT = 0xFFFFFFFF.toInt()
+        private val LIGHT_SUB = 0xB3FFFFFF.toInt()
+        private val LIGHT_ICON = 0xE6FFFFFF.toInt()
+        private val DARK_TEXT = 0xFF1C1B1F.toInt()
+        private val DARK_SUB = 0x991C1B1F.toInt()
+        private val DARK_ICON = 0xCC1C1B1F.toInt()
+
         fun allWidgetIds(context: Context): IntArray =
             AppWidgetManager.getInstance(context)
                 .getAppWidgetIds(ComponentName(context, NotesWidget::class.java))
@@ -71,18 +83,47 @@ class NotesWidget : AppWidgetProvider() {
             updateWidget(context, AppWidgetManager.getInstance(context), widgetId)
         }
 
+        // Note: launchers re-apply updates onto the existing views, so every
+        // visual property is set explicitly here, every time.
         private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_notes)
             val reorder = NoteStore.isReorderMode(context, widgetId)
+            val style = WidgetStyle.load(context, widgetId)
+            val light = WidgetStyle.lightText(style)
+
+            // Background: optional photo, with a colour layer on top
+            val photo = if (style.hasPhoto) WidgetStyle.loadPhoto(context, widgetId) else null
+            if (photo != null) {
+                views.setImageViewBitmap(R.id.bg_photo, photo)
+                views.setViewVisibility(R.id.bg_photo, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.bg_photo, View.GONE)
+            }
+            val bgColor = style.color
+            if (bgColor == null) {
+                views.setColor(R.id.bg_color, "setColorFilter", R.color.widget_bg)
+            } else {
+                views.setInt(R.id.bg_color, "setColorFilter", bgColor)
+            }
+            views.setInt(R.id.bg_color, "setImageAlpha", style.opacity * 255 / 100)
 
             // Title (tap to rename this list)
             views.setTextViewText(
                 R.id.widget_title,
                 NoteStore.getTitle(context, widgetId) ?: context.getString(R.string.widget_title)
             )
+            textColor(views, R.id.widget_title, light, sub = false)
+            textColor(views, R.id.empty_text, light, sub = true)
             views.setOnClickPendingIntent(
                 R.id.widget_title,
-                activityIntent(context, widgetId, AddNoteActivity.ACTION_RENAME)
+                activityIntent(context, widgetId, AddNoteActivity::class.java, AddNoteActivity.ACTION_RENAME)
+            )
+
+            // Settings
+            tintIcon(views, R.id.settings_button, light)
+            views.setOnClickPendingIntent(
+                R.id.settings_button,
+                activityIntent(context, widgetId, SettingsActivity::class.java, "com.manninghouse.notes.SETTINGS")
             )
 
             // Reorder mode button (highlighted while on)
@@ -90,6 +131,7 @@ class NotesWidget : AppWidgetProvider() {
                 R.id.reorder_button,
                 if (reorder) R.drawable.ic_reorder_active else R.drawable.ic_reorder
             )
+            tintIcon(views, R.id.reorder_button, if (reorder) null else light)
             val toggleIntent = Intent(context, NotesWidget::class.java)
                 .setAction(ACTION_TOGGLE_REORDER)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -102,9 +144,10 @@ class NotesWidget : AppWidgetProvider() {
             )
 
             // "+" button opens the add-note popup for THIS widget
+            tintIcon(views, R.id.add_button, light)
             views.setOnClickPendingIntent(
                 R.id.add_button,
-                activityIntent(context, widgetId, AddNoteActivity.ACTION_ADD)
+                activityIntent(context, widgetId, AddNoteActivity::class.java, AddNoteActivity.ACTION_ADD)
             )
 
             // This widget's notes
@@ -113,7 +156,7 @@ class NotesWidget : AppWidgetProvider() {
             notes.forEachIndexed { i, note ->
                 items.addItem(
                     note.id,
-                    buildRow(context, note, reorder, isFirst = i == 0, isLast = i == notes.size - 1)
+                    buildRow(context, note, reorder, i == 0, i == notes.size - 1, light)
                 )
             }
             views.setRemoteAdapter(R.id.notes_list, items.build())
@@ -134,8 +177,10 @@ class NotesWidget : AppWidgetProvider() {
             manager.updateAppWidget(widgetId, views)
         }
 
-        private fun activityIntent(context: Context, widgetId: Int, action: String): PendingIntent {
-            val intent = Intent(context, AddNoteActivity::class.java)
+        private fun activityIntent(
+            context: Context, widgetId: Int, cls: Class<out Activity>, action: String
+        ): PendingIntent {
+            val intent = Intent(context, cls)
                 .setAction(action)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -145,8 +190,32 @@ class NotesWidget : AppWidgetProvider() {
             )
         }
 
+        /** light: null = system colours, true = white text, false = dark text */
+        private fun textColor(views: RemoteViews, id: Int, light: Boolean?, sub: Boolean) {
+            when (light) {
+                null -> views.setColor(
+                    id, "setTextColor", if (sub) R.color.widget_subtext else R.color.widget_text
+                )
+                true -> views.setTextColor(id, if (sub) LIGHT_SUB else LIGHT_TEXT)
+                false -> views.setTextColor(id, if (sub) DARK_SUB else DARK_TEXT)
+            }
+        }
+
+        private fun tintIcon(views: RemoteViews, id: Int, light: Boolean?) {
+            // A transparent filter (0) leaves the icon's own colours alone
+            views.setInt(
+                id, "setColorFilter",
+                when (light) {
+                    null -> 0
+                    true -> LIGHT_ICON
+                    false -> DARK_ICON
+                }
+            )
+        }
+
         private fun buildRow(
-            context: Context, note: Note, reorder: Boolean, isFirst: Boolean, isLast: Boolean
+            context: Context, note: Note, reorder: Boolean,
+            isFirst: Boolean, isLast: Boolean, light: Boolean?
         ): RemoteViews {
             val row = RemoteViews(context.packageName, R.layout.widget_item)
             val done = note.isChecklist && note.done
@@ -165,10 +234,11 @@ class NotesWidget : AppWidgetProvider() {
                 R.id.note_text, "setPaintFlags",
                 if (done) Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG else Paint.ANTI_ALIAS_FLAG
             )
-            row.setColor(
-                R.id.note_text, "setTextColor",
-                if (done) R.color.widget_subtext else R.color.widget_text
-            )
+            textColor(row, R.id.note_text, light, sub = done)
+            tintIcon(row, R.id.note_icon, light)
+            tintIcon(row, R.id.move_up, light)
+            tintIcon(row, R.id.move_down, light)
+            tintIcon(row, R.id.delete_button, light)
 
             // Reorder mode: show arrows, hide delete (no accidental deletes while moving)
             row.setViewVisibility(
